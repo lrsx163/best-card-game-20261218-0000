@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberfall Duel — Chain &amp; Aegis Card Battler</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Georgia, 'Times New Roman', serif; background: #160b12; color: #f7e8c9; overflow: hidden; }
+  #app { width: 1280px; height: 800px; margin: 0 auto; position: relative;
+    background: radial-gradient(ellipse at 50% 38%, #5a2333 0%, #33131f 52%, #160b12 100%); }
+  #app::before { content: ''; position: absolute; inset: 26px; border: 3px solid #c9973f; border-radius: 46% / 30%;
+    opacity: .55; pointer-events: none; box-shadow: inset 0 0 90px #000a; }
+  .hud-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 42px 4px; position: relative; z-index: 3; }
+  .fighter { display: flex; align-items: center; gap: 14px; }
+  .portrait { width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; font-size: 40px;
+    border: 3px solid #e8b95a; background: radial-gradient(circle at 35% 30%, #7a3b52, #2a0f1c); box-shadow: 0 6px 18px #000c; }
+  .fighter .who { font-size: 25px; letter-spacing: 2px; font-variant: small-caps; }
+  .hpbar { width: 300px; height: 26px; background: #20060d; border: 2px solid #e8b95a; border-radius: 13px; overflow: hidden; position: relative; }
+  .hpfill { height: 100%; background: linear-gradient(90deg, #d33a4e, #f2762e); transition: width .5s; }
+  .hptext { position: absolute; inset: 0; text-align: center; font-size: 19px; font-weight: bold; line-height: 24px; text-shadow: 0 1px 3px #000; }
+  .badges { display: flex; gap: 8px; margin-top: 5px; }
+  .badge { font-size: 19px; font-weight: bold; padding: 2px 12px; border-radius: 14px; background: #0009; border: 2px solid #8a6a35; }
+  .badge.shield { color: #9fd8ff; border-color: #4d8fb8; }
+  .badge.burn { color: #ffb37a; border-color: #c25e2e; }
+  .badge.chain { color: #ffe27a; border-color: #c9973f; }
+  #turn-banner { text-align: center; font-size: 30px; letter-spacing: 3px; font-variant: small-caps; color: #ffd97a;
+    text-shadow: 0 2px 8px #000; position: relative; z-index: 3; }
+  #intent { text-align: center; font-size: 23px; color: #ffb3c2; position: relative; z-index: 3; min-height: 30px; }
+  #intent b { color: #fff; background: #8c1f3a; padding: 2px 14px; border-radius: 14px; border: 2px solid #e86a8a; }
+  #table { display: flex; justify-content: center; gap: 26px; height: 212px; align-items: center; position: relative; z-index: 2; }
+  .played-slot { width: 150px; height: 204px; border: 3px dashed #c9973f88; border-radius: 16px; display: grid; place-items: center;
+    font-size: 19px; color: #cbb27e; text-align: center; background: #0005; }
+  #vs { font-size: 44px; font-weight: bold; color: #ffd97a; text-shadow: 0 3px 10px #000; }
+  #log { text-align: center; font-size: 24px; min-height: 34px; color: #fff3d6; text-shadow: 0 2px 6px #000; position: relative; z-index: 3; }
+  #hand { display: flex; justify-content: center; gap: 16px; padding: 6px 30px 0; position: relative; z-index: 3; }
+  .card { width: 188px; height: 262px; border-radius: 16px; padding: 12px 12px 8px; cursor: pointer; position: relative;
+    border: 4px solid #2b1a08; box-shadow: 0 10px 24px #000c; transition: transform .16s, box-shadow .16s; color: #241203; }
+  .card:hover, .card.selected { transform: translateY(-22px) scale(1.05); box-shadow: 0 22px 36px #000d, 0 0 0 3px #ffd97a; }
+  .card.unaffordable { filter: grayscale(.75) brightness(.62); cursor: not-allowed; }
+  .card.ember { background: linear-gradient(160deg, #ffe3b3, #f28c4b 62%, #c94f2e); }
+  .card.tide  { background: linear-gradient(160deg, #d9f4ff, #5fb6d9 62%, #2e6fc9); }
+  .card.thorn { background: linear-gradient(160deg, #eaffd9, #8fce62 62%, #3f8f3a); }
+  .card.void  { background: linear-gradient(160deg, #f0dcff, #a678e8 62%, #5b2ea6); color: #1c0733; }
+  .card .cost { position: absolute; top: -14px; left: -14px; width: 52px; height: 52px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff3b0, #e8a51c); border: 3px solid #6b4503;
+    font-size: 30px; font-weight: bold; display: grid; place-items: center; }
+  .card .suit { text-align: center; font-size: 58px; line-height: 1.05; text-shadow: 0 2px 0 #ffffff88; }
+  .card .name { text-align: center; font-size: 24px; font-weight: bold; font-variant: small-caps; letter-spacing: .5px; min-height: 58px; }
+  .card .power { text-align: center; font-size: 44px; font-weight: bold; }
+  .card .rules { text-align: center; font-size: 18px; line-height: 1.25; }
+  .card .key { position: absolute; bottom: 6px; right: 10px; font-size: 16px; opacity: .75; font-weight: bold; }
+  .card.mini { width: 150px; height: 204px; cursor: default; }
+  .card.mini .suit { font-size: 44px; } .card.mini .name { font-size: 20px; min-height: 46px; }
+  .card.mini .power { font-size: 36px; } .card.mini .rules { font-size: 16px; }
+  .card.back { background: repeating-linear-gradient(45deg, #4a1630 0 14px, #33101f 14px 28px); color: #ffd97a;
+    display: grid; place-items: center; font-size: 64px; border-color: #c9973f; }
+  #controls { display: flex; justify-content: center; align-items: center; gap: 26px; padding-top: 12px; position: relative; z-index: 3; }
+  #energy { font-size: 30px; font-weight: bold; color: #ffe27a; }
+  #energy .pip { display: inline-block; width: 26px; height: 26px; border-radius: 50%; margin: 0 3px; vertical-align: -3px;
+    background: radial-gradient(circle at 35% 30%, #fff3b0, #e8a51c); border: 2px solid #6b4503; }
+  #energy .pip.spent { background: #3a2a12; }
+  button { font-family: inherit; font-size: 26px; font-weight: bold; padding: 10px 34px; border-radius: 30px; cursor: pointer;
+    background: linear-gradient(180deg, #f2c14e, #c9821e); color: #2b1a08; border: 3px solid #6b4503; box-shadow: 0 6px 16px #000a; }
+  button:hover { filter: brightness(1.12); }
+  button.ghost { background: #0008; color: #f7e8c9; border-color: #8a6a35; font-size: 21px; padding: 8px 22px; }
+  .screen { position: absolute; inset: 0; z-index: 9; display: none; flex-direction: column; align-items: center; justify-content: center;
+    gap: 18px; text-align: center; background: radial-gradient(ellipse at center, #3d1626ee, #12060dee); padding: 40px; }
+  .screen.show { display: flex; }
+  .screen h1 { font-size: 92px; letter-spacing: 4px; color: #ffd97a; text-shadow: 0 4px 0 #8c1f3a, 0 10px 30px #000; font-variant: small-caps; }
+  .screen h2 { font-size: 40px; color: #ffb3c2; font-variant: small-caps; letter-spacing: 2px; }
+  .screen p { font-size: 27px; line-height: 1.45; max-width: 980px; }
+  .screen .suits { font-size: 54px; letter-spacing: 26px; }
+  .screen .big-score { font-size: 64px; font-weight: bold; color: #fff; }
+  @keyframes slam { 0% { transform: scale(1.6) rotate(-6deg); opacity: 0; } 60% { transform: scale(.94); opacity: 1; } 100% { transform: scale(1); } }
+  .slam { animation: slam .45s ease-out; }
+  body.still .slam, body.still .floater { animation: none; }
+  @keyframes floatUp { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-90px); opacity: 0; } }
+  .floater { position: absolute; z-index: 8; font-size: 46px; font-weight: bold; pointer-events: none;
+    text-shadow: 0 3px 8px #000; animation: floatUp 1.1s ease-out forwards; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="hud-row">
+    <div class="fighter">
+      <div class="portrait" id="foe-portrait">🦉</div>
+      <div>
+        <div class="who">Vesper, the Owl Duelist</div>
+        <div class="hpbar"><div class="hpfill" id="foe-hp-fill"></div><div class="hptext" id="foe-hp-text"></div></div>
+        <div class="badges" id="foe-badges"></div>
+      </div>
+    </div>
+    <div id="turn-banner">Turn 1</div>
+    <div class="fighter">
+      <div>
+        <div class="who" style="text-align:right">You — Ember Knight</div>
+        <div class="hpbar"><div class="hpfill" id="you-hp-fill"></div><div class="hptext" id="you-hp-text"></div></div>
+        <div class="badges" id="you-badges" style="justify-content:flex-end"></div>
+      </div>
+      <div class="portrait">♞</div>
+    </div>
+  </div>
+  <div id="intent"></div>
+  <div id="table">
+    <div class="played-slot" id="foe-played">Vesper's<br>card</div>
+    <div id="vs">VS</div>
+    <div class="played-slot" id="you-played">Your<br>card</div>
+  </div>
+  <div id="log">Play cards, chain suits, break Vesper's guard!</div>
+  <div id="hand"></div>
+  <div id="controls">
+    <div id="energy"></div>
+    <button id="end-turn">End Turn ⏎</button>
+    <button class="ghost" id="pause-btn">❚❚ Pause (P)</button>
+    <button class="ghost" id="sound-btn">🔊 Sound</button>
+  </div>
+
+  <div class="screen" id="title-screen">
+    <div class="suits"><span style="color:#f2762e">◆</span><span style="color:#5fb6d9">●</span><span style="color:#8fce62">▲</span><span style="color:#a678e8">■</span></div>
+    <h1>Emberfall Duel</h1>
+    <h2>Chain suits · Raise your aegis · Out-read the Owl</h2>
+    <p>Both duelists start at <b>34 HP</b>. Spend ⚡ energy on cards from your hand of 5.
+       Playing the <b>same suit twice in a row</b> builds a <b>CHAIN ×2, ×3…</b> that multiplies power.
+       Vesper telegraphs her next card — shield, burn or burst before it lands. First to 0 HP falls.</p>
+    <p>Click a card or press <b>1–5</b> · <b>Enter</b> ends your turn · <b>P</b> pauses</p>
+    <button id="start-btn">⚔ Begin the Duel</button>
+  </div>
+
+  <div class="screen" id="pause-screen">
+    <h1>Paused</h1>
+    <p>The embers wait. Chain same-suit cards for ×2 ×3 power, watch Vesper's telegraphed intent,
+       and keep your aegis up when her big card is coming.</p>
+    <button id="resume-btn">▶ Resume</button>
+    <button class="ghost" id="restart-btn">↻ Restart duel</button>
+  </div>
+
+  <div class="screen" id="end-screen">
+    <h1 id="end-title">Victory!</h1>
+    <div class="big-score" id="end-score"></div>
+    <p id="end-text"></p>
+    <button id="again-btn">⚔ Duel Again</button>
+  </div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
